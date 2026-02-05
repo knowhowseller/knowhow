@@ -1,27 +1,12 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { requireUser } from "../../../lib/session";
-import { generatePublicToken } from "../../../lib/token";
+import { jsonError, jsonSuccess } from "../../../lib/api";
 
 export async function GET() {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
-  return NextResponse.json({ publicToken: user.publicToken });
-}
-
-export async function POST() {
-  const user = await requireUser();
-  if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
-
-  const updated = await prisma.user.update({
-    where: { id: user.id },
-    data: { publicToken: generatePublicToken() }
-  });
-
-  return NextResponse.json({ publicToken: updated.publicToken });
+  return jsonSuccess({ tokenIssuedAt: user.tokenIssuedAt.toISOString() });
 }

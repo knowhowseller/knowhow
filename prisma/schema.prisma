@@ -26,13 +26,14 @@ enum HabitFrequencyType {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  publicToken  String   @unique
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  name            String
+  publicTokenHash String   @unique
+  tokenIssuedAt   DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   goals        Goal[]
   plans        Plan[]
@@ -100,6 +101,6 @@ model HabitLog {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
 
-  @@unique([habitId, date])
+  @@unique([userId, habitId, date])
   @@index([userId, date])
 }

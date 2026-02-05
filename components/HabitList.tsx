@@ -15,15 +15,16 @@ export default function HabitList({ habits }: HabitListProps) {
   const [items, setItems] = useState(habits);
 
   async function toggleToday(habitId: string, current: boolean) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
 
-    const response = await fetch("/api/habit-logs", {
+    const response = await fetch(`/api/habits/${habitId}/check`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        habitId,
-        date: today.toISOString(),
+        date,
         completed: !current
       })
     });
@@ -40,13 +41,15 @@ export default function HabitList({ habits }: HabitListProps) {
         const updatedLogs = habit.logs.filter((log) => {
           const logDate = new Date(log.date);
           logDate.setHours(0, 0, 0, 0);
+          const today = new Date(date);
+          today.setHours(0, 0, 0, 0);
           return logDate.getTime() !== today.getTime();
         });
         updatedLogs.push({
           id: "temp",
           userId: habit.userId,
           habitId,
-          date: today,
+          date: new Date(date),
           completed: !current,
           memo: null,
           createdAt: new Date(),

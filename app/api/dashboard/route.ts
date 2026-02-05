@@ -1,27 +1,25 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { requireUser } from "../../../lib/session";
-import { calculateWeeklyCompletion, calculateWeeklyTarget, calculateStreak } from "../../../lib/metrics";
-
-function startOfWeek(date: Date) {
-  const d = new Date(date);
-  const day = d.getDay() || 7;
-  if (day !== 1) {
-    d.setHours(-24 * (day - 1));
-  }
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+import {
+  calculateWeeklyAggregate,
+  calculateWeeklyCompletion,
+  calculateWeeklyTarget,
+  calculateStreak
+} from "../../../lib/metrics";
+import { endOfWeekUTC, startOfUtcDay, startOfWeekUTC } from "../../../lib/date";
+import { jsonError, jsonSuccess } from "../../../lib/api";
 
 export async function GET() {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const weekStart = startOfWeek(new Date());
+  const today = startOfUtcDay(new Date());
+  const weekStart = startOfWeekUTC(new Date());
+  const weekEnd = endOfWeekUTC(new Date());
+  const monthStart = startOfUtcDay(new Date());
+  monthStart.setUTCDate(monthStart.getUTCDate() - 28);
 
   const [habits, plans, goals] = await Promise.all([
     prisma.habit.findMany({
@@ -29,7 +27,7 @@ export async function GET() {
       include: {
         logs: {
           where: {
-            date: { gte: weekStart }
+            date: { gte: monthStart }
           }
         }
       }
@@ -38,7 +36,7 @@ export async function GET() {
       where: {
         userId: user.id,
         type: { in: ["WEEK", "DAY"] },
-        dueDate: { gte: weekStart }
+        dueDate: { gte: weekStart, lt: weekEnd }
       }
     }),
     prisma.goal.findMany({ where: { userId: user.id } })
@@ -51,14 +49,11 @@ export async function GET() {
   });
 
   const habitSummaries = habits.map((habit) => {
+    const weeklyLogs = habit.logs.filter((log) => log.date >= weekStart && log.date < weekEnd);
     const target = calculateWeeklyTarget(habit.frequencyType, habit.targetCount);
-    const completion = calculateWeeklyCompletion(habit.logs, target);
+    const completion = calculateWeeklyCompletion(weeklyLogs, target);
     const streak = calculateStreak(habit.logs);
-    const todayLog = habit.logs.find((log) => {
-      const logDate = new Date(log.date);
-      logDate.setHours(0, 0, 0, 0);
-      return logDate.getTime() === today.getTime();
-    });
+    const todayLog = weeklyLogs.find((log) => startOfUtcDay(log.date).getTime() === today.getTime());
     return {
       id: habit.id,
       title: habit.title,
@@ -66,7 +61,7 @@ export async function GET() {
       completion,
       streak,
       todayCompleted: todayLog?.completed ?? false
-    };
+    });
   });
 
   const goalProgress = goals.map((goal) => ({
@@ -75,9 +70,27 @@ export async function GET() {
     status: goal.status
   }));
 
-  return NextResponse.json({
+  const weeklyAggregate = calculateWeeklyAggregate(
+    habits.map((habit) => ({
+      logs: habit.logs.filter((log) => log.date >= weekStart && log.date < weekEnd),
+      frequencyType: habit.frequencyType,
+      targetCount: habit.targetCount
+    }))
+  );
+
+  const monthlyAggregate = calculateWeeklyAggregate(
+    habits.map((habit) => ({
+      logs: habit.logs.filter((log) => log.date >= monthStart),
+      frequencyType: habit.frequencyType,
+      targetCount: habit.targetCount
+    }))
+  );
+
+  return jsonSuccess({
     todayPlans,
     habitSummaries,
-    goalProgress
+    goalProgress,
+    weeklyAggregate,
+    monthlyAggregate
   });
 }

@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { requireUser } from "../../../lib/session";
 import { habitSchema } from "../../../lib/validation";
+import { jsonError, jsonSuccess } from "../../../lib/api";
 
 export async function GET() {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const habits = await prisma.habit.findMany({
@@ -15,19 +15,19 @@ export async function GET() {
     orderBy: { createdAt: "desc" }
   });
 
-  return NextResponse.json({ habits });
+  return jsonSuccess({ habits });
 }
 
 export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const body = await request.json();
   const parsed = habitSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+    return jsonError(422, "VALIDATION_ERROR");
   }
 
   const habit = await prisma.habit.create({
@@ -40,5 +40,5 @@ export async function POST(request: Request) {
     }
   });
 
-  return NextResponse.json({ habit }, { status: 201 });
+  return jsonSuccess({ habit }, 201);
 }

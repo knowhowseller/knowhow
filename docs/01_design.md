@@ -2,9 +2,9 @@
 
 ## A) 아키텍처 설명
 - **Next.js 14 (App Router)**: UI와 API(Route Handlers)를 동일 코드베이스에서 제공.
-- **NextAuth Credentials + JWT 세션**: 이메일/비밀번호 로그인, 서버 컴포넌트에서 세션 확인.
+- **JWT 세션(Access/Refresh)**: 이메일/비밀번호 로그인, 서버 컴포넌트에서 토큰 검증.
 - **Prisma + PostgreSQL**: ORM으로 데이터 접근, SQL Injection 방지.
-- **NFC 개인 링크**: User.publicToken으로 `/t/[token]` 접근을 지원.
+- **NFC 개인 링크**: User.publicTokenHash로 `/t/[token]` 접근을 지원 (원문 토큰은 저장하지 않음).
 - **대시보드 계산 로직**: lib/metrics.ts에서 주간 달성률/연속일 계산.
 
 ## B) DB 스키마(Prisma)

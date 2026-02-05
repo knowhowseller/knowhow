@@ -1,32 +1,35 @@
 import bcrypt from "bcrypt";
-import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
-import { generatePublicToken } from "../../../../lib/token";
+import { generatePublicToken, hashPublicToken } from "../../../../lib/token";
 import { registerSchema } from "../../../../lib/validation";
+import { jsonError, jsonSuccess } from "../../../../lib/api";
 
 export async function POST(request: Request) {
   const body = await request.json();
   const parsed = registerSchema.safeParse(body);
-
   if (!parsed.success) {
-    return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+    return jsonError(422, "VALIDATION_ERROR");
   }
 
   const existing = await prisma.user.findUnique({ where: { email: parsed.data.email } });
   if (existing) {
-    return NextResponse.json({ error: "EMAIL_EXISTS" }, { status: 409 });
+    return jsonError(409, "EMAIL_EXISTS");
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
 
+  const publicToken = generatePublicToken();
   const user = await prisma.user.create({
     data: {
       email: parsed.data.email,
       name: parsed.data.name,
       passwordHash,
-      publicToken: generatePublicToken()
+      publicTokenHash: hashPublicToken(publicToken)
     }
   });
 
-  return NextResponse.json({ id: user.id, email: user.email, name: user.name }, { status: 201 });
+  return jsonSuccess(
+    { id: user.id, email: user.email, name: user.name, publicToken },
+    201
+  );
 }

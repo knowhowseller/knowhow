@@ -6,12 +6,19 @@ export const registerSchema = z.object({
   password: z.string().min(8)
 });
 
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8)
+});
+
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 export const goalSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   status: z.enum(["IN_PROGRESS", "COMPLETED", "ON_HOLD"]),
-  startDate: z.string(),
-  endDate: z.string()
+  startDate: dateString,
+  endDate: dateString
 });
 
 export const planSchema = z.object({
@@ -19,7 +26,7 @@ export const planSchema = z.object({
   type: z.enum(["YEAR", "MONTH", "WEEK", "DAY"]),
   title: z.string().min(1),
   detail: z.string().optional(),
-  dueDate: z.string(),
+  dueDate: dateString,
   completed: z.boolean().optional()
 });
 
@@ -32,7 +39,7 @@ export const habitSchema = z.object({
 
 export const habitLogSchema = z.object({
   habitId: z.string(),
-  date: z.string(),
+  date: dateString,
   completed: z.boolean(),
   memo: z.string().optional()
 });

@@ -1,12 +1,13 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { requireUser } from "../../../lib/session";
 import { habitLogSchema } from "../../../lib/validation";
+import { jsonError, jsonSuccess } from "../../../lib/api";
+import { parseDateOnlyToUTC } from "../../../lib/date";
 
 export async function GET(request: Request) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const { searchParams } = new URL(request.url);
@@ -21,41 +22,42 @@ export async function GET(request: Request) {
     orderBy: { date: "desc" }
   });
 
-  return NextResponse.json({ logs });
+  return jsonSuccess({ logs });
 }
 
 export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const body = await request.json();
   const parsed = habitLogSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+    return jsonError(422, "VALIDATION_ERROR");
   }
 
+  const date = parseDateOnlyToUTC(parsed.data.date);
   const log = await prisma.habitLog.upsert({
     where: {
-      habitId_date: {
+      userId_habitId_date: {
+        userId: user.id,
         habitId: parsed.data.habitId,
-        date: new Date(parsed.data.date)
+        date
       }
     },
     update: {
       completed: parsed.data.completed,
-      memo: parsed.data.memo,
-      userId: user.id
+      memo: parsed.data.memo
     },
     create: {
       userId: user.id,
       habitId: parsed.data.habitId,
-      date: new Date(parsed.data.date),
+      date,
       completed: parsed.data.completed,
       memo: parsed.data.memo
     }
   });
 
-  return NextResponse.json({ log }, { status: 201 });
+  return jsonSuccess({ log }, 201);
 }

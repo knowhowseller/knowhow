@@ -5,6 +5,7 @@ import { useState } from "react";
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,6 +30,8 @@ export default function RegisterPage() {
       return;
     }
 
+    const result = await response.json();
+    setToken(result?.data?.publicToken ?? null);
     setSuccess(true);
   }
 
@@ -40,7 +43,16 @@ export default function RegisterPage() {
         <input className="input" name="email" placeholder="이메일" type="email" required />
         <input className="input" name="password" placeholder="비밀번호(8자 이상)" type="password" required />
         {error && <p className="text-sm text-red-500">{error}</p>}
-        {success && <p className="text-sm text-green-600">회원가입 완료! 로그인하세요.</p>}
+        {success && (
+          <div className="space-y-1 text-sm text-green-600">
+            <p>회원가입 완료! 로그인하세요.</p>
+            {token && (
+              <p className="break-all text-xs text-slate-600">
+                NFC 개인 링크 토큰: <span className="font-medium">/t/{token}</span>
+              </p>
+            )}
+          </div>
+        )}
         <button className="btn w-full" type="submit">
           회원가입
         </button>

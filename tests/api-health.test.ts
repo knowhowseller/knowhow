@@ -5,6 +5,7 @@ describe("health api", () => {
   it("returns ok true", async () => {
     const response = await GET();
     const data = await response.json();
-    expect(data.ok).toBe(true);
+    expect(data.success).toBe(true);
+    expect(data.data.ok).toBe(true);
   });
 });

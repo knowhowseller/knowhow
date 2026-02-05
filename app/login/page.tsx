@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
@@ -16,15 +15,15 @@ export default function LoginPage() {
     const email = String(formData.get("email"));
     const password = String(formData.get("password"));
 
-    const result = await signIn("credentials", {
-      email,
-      password,
-      redirect: false
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password })
     });
 
     setLoading(false);
 
-    if (result?.error) {
+    if (!response.ok) {
       setError("로그인에 실패했습니다. 이메일/비밀번호를 확인하세요.");
     } else {
       window.location.href = "/dashboard";

@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
+import { jsonSuccess } from "../../../lib/api";
 
 export async function GET() {
-  return NextResponse.json({ ok: true });
+  return jsonSuccess({ ok: true });
 }

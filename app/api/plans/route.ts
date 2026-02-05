@@ -1,12 +1,13 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { requireUser } from "../../../lib/session";
 import { planSchema } from "../../../lib/validation";
+import { jsonError, jsonSuccess } from "../../../lib/api";
+import { parseDateOnlyToUTC } from "../../../lib/date";
 
 export async function GET() {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const plans = await prisma.plan.findMany({
@@ -14,19 +15,19 @@ export async function GET() {
     orderBy: { dueDate: "asc" }
   });
 
-  return NextResponse.json({ plans });
+  return jsonSuccess({ plans });
 }
 
 export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const body = await request.json();
   const parsed = planSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+    return jsonError(422, "VALIDATION_ERROR");
   }
 
   const plan = await prisma.plan.create({
@@ -36,10 +37,10 @@ export async function POST(request: Request) {
       type: parsed.data.type,
       title: parsed.data.title,
       detail: parsed.data.detail,
-      dueDate: new Date(parsed.data.dueDate),
+      dueDate: parseDateOnlyToUTC(parsed.data.dueDate),
       completed: parsed.data.completed ?? false
     }
   });
 
-  return NextResponse.json({ plan }, { status: 201 });
+  return jsonSuccess({ plan }, 201);
 }

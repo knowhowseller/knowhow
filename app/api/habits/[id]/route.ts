@@ -1,22 +1,29 @@
-import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { requireUser } from "../../../../lib/session";
 import { habitSchema } from "../../../../lib/validation";
+import { jsonError, jsonSuccess } from "../../../../lib/api";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
   const body = await request.json();
   const parsed = habitSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+    return jsonError(422, "VALIDATION_ERROR");
+  }
+
+  const existing = await prisma.habit.findFirst({
+    where: { id: params.id, userId: user.id }
+  });
+  if (!existing) {
+    return jsonError(404, "NOT_FOUND");
   }
 
   const habit = await prisma.habit.update({
-    where: { id: params.id, userId: user.id },
+    where: { id: params.id },
     data: {
       title: parsed.data.title,
       description: parsed.data.description,
@@ -25,18 +32,23 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
   });
 
-  return NextResponse.json({ habit });
+  return jsonSuccess({ habit });
 }
 
 export async function DELETE(_: Request, { params }: { params: { id: string } }) {
   const user = await requireUser();
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return jsonError(401, "UNAUTHORIZED");
   }
 
-  await prisma.habit.delete({
+  const existing = await prisma.habit.findFirst({
     where: { id: params.id, userId: user.id }
   });
+  if (!existing) {
+    return jsonError(404, "NOT_FOUND");
+  }
 
-  return NextResponse.json({ ok: true });
+  await prisma.habit.delete({ where: { id: existing.id } });
+
+  return jsonSuccess({ deleted: true });
 }
